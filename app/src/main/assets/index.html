@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dashboard & Apps</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+            user-select: none;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            color: white;
+            background: #0f172a;
+        }
+
+        /* --- Layers System --- */
+        .app-layer {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.4s ease, transform 0.4s ease;
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.95);
+        }
+
+        .app-layer.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: scale(1);
+        }
+
+        /* Layer Specific Z-Index & Backgrounds */
+        #weather-layer { z-index: 10; }
+        #timer-layer { z-index: 20; background: #0f172a; }
+        #music-layer { z-index: 30; background: linear-gradient(135deg, #aae0f7, #96d2ee); }
+
+        /* --- Weather App Styles --- */
+        .theme-sunny { background: linear-gradient(135deg, #fde047, #fb923c, #d97706); }
+        .theme-clear { background: linear-gradient(135deg, #60a5fa, #7dd3fc); }
+        .theme-rainy { background: linear-gradient(135deg, #334155, #0f172a); }
+        .theme-cloudy { background: linear-gradient(135deg, #38bdf8, #4f46e5); }
+        .theme-thunder { background: linear-gradient(135deg, #111827, #000000); }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 40px;
+            padding: 2.5rem 2rem;
+            width: 85%;
+            max-width: 450px;
+            height: 520px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            text-align: center;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+            margin-bottom: 80px;
+        }
+
+        #greeting { color: rgba(255, 255, 255, 0.7); font-size: 1rem; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 800; margin-bottom: 0.25rem; }
+        #time { font-size: 5rem; font-weight: 800; letter-spacing: -0.05em; text-shadow: 0 10px 15px rgba(0,0,0,0.1); line-height: 1; }
+        #date { color: rgba(255, 255, 255, 0.85); font-size: 1.15rem; font-weight: 600; margin-bottom: auto; margin-top: 0.5rem; letter-spacing: 0.05em; }
+        .weather-info { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: auto; }
+        #weather-icon { font-size: 4rem; line-height: 1; }
+        #temperature { font-size: 3.5rem; font-weight: 800; line-height: 1; }
+        #weather-text { font-size: 1.15rem; color: rgba(255, 255, 255, 0.9); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-top: 0.5rem; }
+        .location-hint { color: rgba(255, 255, 255, 0.6); margin-top: auto; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 700; }
+
+        /* --- Music App Styles --- */
+        .music-card {
+            background: rgba(255, 255, 255, 0.45);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 36px;
+            width: fit-content;
+            max-width: 380px;
+            padding: 3.5rem 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 25px 45px rgba(0, 0, 0, 0.08);
+            margin-bottom: 80px;
+            color: #0c4d4d; /* Dark Teal */
+        }
+
+        .music-title {
+            font-size: 2.2rem;
+            font-weight: 800;
+            margin-bottom: 0.2rem;
+            letter-spacing: -0.02em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 100%;
+        }
+
+        .music-artist {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #3b8787; /* Medium Teal */
+            margin-bottom: 2.5rem;
+        }
+
+        /* Equalizer Animation */
+        .equalizer {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 6px;
+            height: 40px;
+            margin-bottom: 2.5rem;
+        }
+
+        .eq-bar {
+            width: 6px;
+            background-color: #559b9b;
+            border-radius: 4px;
+            height: 8px; /* Default stopped height */
+            transition: height 0.3s ease;
+        }
+
+        /* Playing state animations */
+        @keyframes eq-1 { 0% { height: 8px; } 100% { height: 25px; } }
+        @keyframes eq-2 { 0% { height: 8px; } 100% { height: 35px; } }
+        @keyframes eq-3 { 0% { height: 8px; } 100% { height: 40px; } }
+        @keyframes eq-4 { 0% { height: 8px; } 100% { height: 28px; } }
+        @keyframes eq-5 { 0% { height: 8px; } 100% { height: 20px; } }
+
+        .equalizer.playing .eq-bar:nth-child(1) { animation: eq-1 0.4s ease-in-out infinite alternate 0.1s; }
+        .equalizer.playing .eq-bar:nth-child(2) { animation: eq-2 0.5s ease-in-out infinite alternate 0.3s; }
+        .equalizer.playing .eq-bar:nth-child(3) { animation: eq-3 0.3s ease-in-out infinite alternate 0s; }
+        .equalizer.playing .eq-bar:nth-child(4) { animation: eq-4 0.6s ease-in-out infinite alternate 0.2s; }
+        .equalizer.playing .eq-bar:nth-child(5) { animation: eq-5 0.4s ease-in-out infinite alternate 0.4s; }
+
+        /* Music Controls */
+        .music-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1.5rem;
+        }
+
+        .ctrl-btn {
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            cursor: pointer;
+            color: #0c4d4d;
+            transition: transform 0.15s ease;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05);
+        }
+
+        .ctrl-btn:active { transform: scale(0.9); }
+
+        .ctrl-sm {
+            width: 45px;
+            height: 45px;
+            background: rgba(255, 255, 255, 0.6);
+        }
+
+        .ctrl-lg {
+            width: 65px;
+            height: 65px;
+            background: #ffffff;
+            box-shadow: 0 12px 25px rgba(0, 0, 0, 0.08);
+        }
+
+        /* --- Timer App Styles --- */
+        .timer-card {
+            background: #151b2b;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 32px;
+            width: 85%;
+            max-width: 380px;
+            padding: 2.5rem 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+            margin-bottom: 80px;
+            transition: all 0.3s ease;
+        }
+
+        .timer-header { font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 2rem; }
+        .picker-container { display: flex; align-items: center; justify-content: center; position: relative; height: 150px; width: 100%; margin-bottom: 2.5rem; mask-image: linear-gradient(to bottom, transparent 0%, black 30%, black 70%, transparent 100%); -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 30%, black 70%, transparent 100%); }
+        .picker-highlight { position: absolute; top: 50%; left: 0; right: 0; height: 50px; transform: translateY(-50%); background: rgba(255, 255, 255, 0.1); border-radius: 12px; pointer-events: none; }
+        .wheel { height: 100%; width: 80px; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; }
+        .wheel::-webkit-scrollbar { display: none; }
+        .wheel-spacer { height: 50px; }
+        .wheel-item { height: 50px; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; font-weight: 600; color: rgba(255, 255, 255, 0.3); scroll-snap-align: center; transition: color 0.15s ease; }
+        .wheel-item.active { color: #ffffff; font-weight: 700; }
+        .picker-colon { font-size: 1.5rem; color: rgba(255, 255, 255, 0.3); margin: 0 5px; padding-bottom: 5px; }
+
+        .running-display { display: none; flex-direction: column; align-items: center; width: 100%; }
+        .time-left { font-family: monospace; font-size: 4rem; font-weight: 700; letter-spacing: 2px; color: white; margin-bottom: 2.5rem; font-variant-numeric: tabular-nums; transition: color 0.3s ease; }
+
+        .btn { padding: 14px 40px; border-radius: 25px; font-size: 1rem; font-weight: 700; border: none; cursor: pointer; transition: transform 0.2s; font-family: inherit; }
+        .btn:active { transform: scale(0.95); }
+        .btn-start { background: #374151; color: white; }
+        .btn-cancel { background: #7f1d1d; color: white; }
+
+        @keyframes alarm-pulse { 0% { transform: scale(1); box-shadow: 0 25px 50px rgba(0,0,0,0.5); border-color: rgba(255,255,255,0.05); } 50% { transform: scale(1.02); box-shadow: 0 0 40px rgba(239, 68, 68, 0.5); border-color: rgba(239, 68, 68, 0.6); } 100% { transform: scale(1); box-shadow: 0 25px 50px rgba(0,0,0,0.5); border-color: rgba(255,255,255,0.05); } }
+        .timer-finished { animation: alarm-pulse 1s infinite ease-in-out; }
+        .text-alarm { color: #ef4444 !important; text-shadow: 0 0 20px rgba(239, 68, 68, 0.5) !important; }
+
+        /* --- App Dock System --- */
+        .dock-container {
+            position: absolute;
+            bottom: 25px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 30px;
+            padding: 10px 16px;
+            display: flex;
+            gap: 16px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+        }
+
+        .dock-icon {
+            width: 55px;
+            height: 55px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.75rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .dock-icon:active { transform: scale(0.85); }
+
+        /* --- Environment Animations --- */
+        #environment-effects { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+        @keyframes rain-fall { 0% { transform: translate3d(0, -100px, 0); opacity: 0; } 10% { opacity: 0.8; } 100% { transform: translate3d(0, 100vh, 0); opacity: 0; } }
+        @keyframes flash { 0%, 9%, 11%, 100% { opacity: 0; } 10% { opacity: 0.9; } }
+        @keyframes drift { 0% { transform: translate3d(-300px, 0, 0); } 100% { transform: translate3d(160vw, 0, 0); } }
+        @keyframes rotate { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        .rain-drop { position: absolute; background: rgba(255, 255, 255, 0.5); width: 2px; height: 25px; border-radius: 2px; will-change: transform; }
+        .cloud-el { position: absolute; font-size: 8rem; opacity: 0.7; will-change: transform; left: -30%; }
+        .lightning { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.3); opacity: 0; }
+        .sun-el { position: absolute; top: 5%; right: 5%; font-size: 8rem; animation: rotate 40s linear infinite; }
+        .umbrella-el { position: absolute; bottom: 5%; left: 5%; font-size: 7rem; transform: rotate(15deg); }
+
+        @media (max-width: 400px) {
+            #time { font-size: 4rem; }
+            .glass { height: 460px; padding: 2rem 1.5rem; }
+            .time-left { font-size: 3.2rem; }
+            .music-card { padding: 2.5rem 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- 1. WEATHER LAYER -->
+<div id="weather-layer" class="app-layer active theme-cloudy">
+    <div id="environment-effects"></div>
+    <div class="glass">
+        <p id="greeting">Fetching...</p>
+        <div id="time">--:--</div>
+        <p id="date">--</p>
+        <div class="weather-info">
+            <span id="weather-icon">⌛</span>
+            <span id="temperature">--°C</span>
+        </div>
+        <span id="weather-text">Connecting...</span>
+        <p class="location-hint">📍 <span id="location-name">Detecting Location</span></p>
+    </div>
+</div>
+
+<!-- 2. TIMER LAYER -->
+<div id="timer-layer" class="app-layer">
+    <div class="timer-card" id="timer-main-card">
+        <h2 class="timer-header">Set Timer</h2>
+
+        <div id="timer-setup" style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+            <div class="picker-container">
+                <div class="picker-highlight"></div>
+                <div class="wheel" id="wheel-h" onscroll="updateActiveWheelItem(this)">
+                    <div class="wheel-spacer"></div><div class="wheel-spacer"></div>
+                </div>
+                <span class="picker-colon">:</span>
+                <div class="wheel" id="wheel-m" onscroll="updateActiveWheelItem(this)">
+                    <div class="wheel-spacer"></div><div class="wheel-spacer"></div>
+                </div>
+                <span class="picker-colon">:</span>
+                <div class="wheel" id="wheel-s" onscroll="updateActiveWheelItem(this)">
+                    <div class="wheel-spacer"></div><div class="wheel-spacer"></div>
+                </div>
+            </div>
+            <button class="btn btn-start" onclick="startTimer()">Start</button>
+        </div>
+
+        <div id="timer-running" class="running-display">
+            <div class="time-left" id="time-left-display">00:00:00</div>
+            <button class="btn btn-cancel" id="cancel-btn" onclick="cancelTimer()">Cancel</button>
+        </div>
+    </div>
+</div>
+
+<!-- 3. MUSIC PLAYER LAYER -->
+<div id="music-layer" class="app-layer">
+    <div class="music-card">
+        <div class="music-title">Cloud Surfing</div>
+        <div class="music-artist">Cozy Beats</div>
+
+        <div class="equalizer playing" id="music-eq">
+            <div class="eq-bar"></div>
+            <div class="eq-bar"></div>
+            <div class="eq-bar"></div>
+            <div class="eq-bar"></div>
+            <div class="eq-bar"></div>
+        </div>
+
+        <div class="music-controls">
+            <!-- LINKED PREVIOUS ACTION -->
+            <button class="ctrl-btn ctrl-sm" onclick="sendMediaControl('voldown')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M18.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM5 9v6h4l5 5V4L9 9H5z"/></svg>
+            </button>
+            <button class="ctrl-btn ctrl-sm" onclick="sendMediaControl('previous')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+            </button>
+            <button class="ctrl-btn ctrl-lg" id="play-pause-btn" onclick="toggleMusic()">
+                <svg id="icon-pause" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <svg id="icon-play" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="display:none;"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <!-- LINKED NEXT ACTION -->
+            <button class="ctrl-btn ctrl-sm" onclick="sendMediaControl('next')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+            <button class="ctrl-btn ctrl-sm" onclick="sendMediaControl('volup')">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- MAIN DOCK -->
+<div class="dock-container">
+    <div class="dock-icon" id="dock-timer" onclick="switchApp('timer')">⏳</div>
+    <div class="dock-icon" id="dock-music" onclick="switchApp('music')">🎵</div>
+</div>
+
+<script>
+    // --- Central App Navigation ---
+    let currentApp = 'weather';
+
+    function switchApp(target) {
+        const weatherLayer = document.getElementById('weather-layer');
+        const timerLayer = document.getElementById('timer-layer');
+        const musicLayer = document.getElementById('music-layer');
+
+        const dockTimer = document.getElementById('dock-timer');
+        const dockMusic = document.getElementById('dock-music');
+
+        // Reset Dock Icons
+        dockTimer.innerText = '⏳';
+        dockMusic.innerText = '🎵';
+
+        // If clicking the currently active app icon, go Home
+        if (currentApp === target) {
+            target = 'weather';
+        }
+
+        // Hide all layers safely
+        weatherLayer.classList.remove('active');
+        timerLayer.classList.remove('active');
+        musicLayer.classList.remove('active');
+
+        // Show requested layer and update dock
+        if (target === 'weather') {
+            weatherLayer.classList.add('active');
+        }
+        else if (target === 'timer') {
+            timerLayer.classList.add('active');
+            dockTimer.innerText = '🏠'; // Morph to home
+        }
+        else if (target === 'music') {
+            musicLayer.classList.add('active');
+            dockMusic.innerText = '🏠'; // Morph to home
+        }
+
+        currentApp = target;
+    }
+
+    // --- Hardware Accelerated Media Bridging Logic ---
+    function sendMediaControl(action) {
+        if ('mediaSession' in navigator) {
+            let keyCode = 179; // Default Play/Pause (KEYCODE_MEDIA_PLAY_PAUSE)
+            if (action === 'next') keyCode = 87;      // KEYCODE_MEDIA_NEXT
+            if (action === 'previous') keyCode = 88;  // KEYCODE_MEDIA_PREVIOUS
+
+            const event = new KeyboardEvent('keydown', { keyCode: keyCode });
+            document.dispatchEvent(event);
+        }
+
+        // Seamless fall-through hook to your MainActivity Java Bridge if configured
+        if (window.AndroidHardware && window.AndroidHardware.sendMediaKey) {
+            window.AndroidHardware.sendMediaKey(action);
+        }
+    }
+
+    // --- Receive Data from Android OS ---
+    let isMusicPlaying = false;
+
+    function updateMusicUI(title, artist, isPlaying) {
+        const titleElement = document.querySelector('.music-title');
+        const artistElement = document.querySelector('.music-artist');
+
+        if (titleElement) titleElement.innerText = title;
+        if (artistElement) artistElement.innerText = artist;
+
+        isMusicPlaying = isPlaying;
+        syncPlayStateUI();
+    }
+
+    function toggleMusic() {
+        isMusicPlaying = !isMusicPlaying; // Optimistic update
+        syncPlayStateUI();
+        sendMediaControl('playpause');
+    }
+
+    function syncPlayStateUI() {
+        const eq = document.getElementById('music-eq');
+        const iconPlay = document.getElementById('icon-play');
+        const iconPause = document.getElementById('icon-pause');
+
+        if (isMusicPlaying) {
+            eq.classList.add('playing');
+            iconPlay.style.display = 'none';
+            iconPause.style.display = 'block';
+        } else {
+            eq.classList.remove('playing');
+            iconPlay.style.display = 'block';
+            iconPause.style.display = 'none';
+        }
+    }
+
+    // --- Custom Scroll Wheel Logic (Timer) ---
+    function populateWheel(id, max) {
+        const wheel = document.getElementById(id);
+        const bottomSpacer = wheel.lastElementChild;
+        for (let i = 0; i <= max; i++) {
+            const div = document.createElement('div');
+            div.className = 'wheel-item';
+            div.innerText = i.toString().padStart(2, '0');
+            wheel.insertBefore(div, bottomSpacer);
+        }
+        updateActiveWheelItem(wheel);
+    }
+
+    function updateActiveWheelItem(wheel) {
+        const index = Math.round(wheel.scrollTop / 50);
+        const items = wheel.getElementsByClassName('wheel-item');
+        for(let i=0; i<items.length; i++){
+            if(i === index) items[i].classList.add('active');
+            else items[i].classList.remove('active');
+        }
+    }
+
+    function getWheelValue(id) {
+        return Math.round(document.getElementById(id).scrollTop / 50);
+    }
+
+    populateWheel('wheel-h', 23);
+    populateWheel('wheel-m', 59);
+    populateWheel('wheel-s', 59);
+
+
+    // --- Audio Synthesizer (Web Audio API) ---
+    let audioCtx;
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playBeep() {
+        if (!audioCtx) return;
+        function playTone(freq, startTime, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime + startTime);
+            gain.gain.setValueAtTime(0, audioCtx.currentTime + startTime);
+            gain.gain.linearRampToValueAtTime(1, audioCtx.currentTime + startTime + 0.02);
+            gain.gain.setValueAtTime(1, audioCtx.currentTime + startTime + duration - 0.05);
+            gain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + startTime + duration);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(audioCtx.currentTime + startTime); osc.stop(audioCtx.currentTime + startTime + duration);
+        }
+        playTone(1046.50, 0, 0.15);
+        playTone(1318.51, 0.2, 0.25);
+    }
+
+
+    // --- Timer Logic ---
+    let timerInterval;
+    let alarmInterval;
+    let totalSeconds = 0;
+
+    function startTimer() {
+        initAudio();
+        const h = getWheelValue('wheel-h');
+        const m = getWheelValue('wheel-m');
+        const s = getWheelValue('wheel-s');
+
+        totalSeconds = (h * 3600) + (m * 60) + s;
+        if(totalSeconds <= 0) return;
+
+        document.getElementById('timer-setup').style.display = 'none';
+        document.getElementById('timer-running').style.display = 'flex';
+        updateDisplay();
+
+        timerInterval = setInterval(() => {
+            totalSeconds--;
+            updateDisplay();
+            if(totalSeconds <= 0) {
+                clearInterval(timerInterval);
+                triggerAlarm();
+            }
+        }, 1000);
+    }
+
+    function triggerAlarm() {
+        const timeDisplay = document.getElementById('time-left-display');
+        timeDisplay.innerText = "00:00:00";
+        timeDisplay.classList.add('text-alarm');
+
+        document.getElementById('timer-main-card').classList.add('timer-finished');
+        document.getElementById('cancel-btn').innerText = "Dismiss";
+
+        playBeep();
+        alarmInterval = setInterval(playBeep, 1000);
+    }
+
+    function cancelTimer() {
+        clearInterval(timerInterval);
+        clearInterval(alarmInterval);
+
+        document.getElementById('time-left-display').classList.remove('text-alarm');
+        document.getElementById('timer-main-card').classList.remove('timer-finished');
+        document.getElementById('cancel-btn').innerText = "Cancel";
+
+        document.getElementById('timer-running').style.display = 'none';
+        document.getElementById('timer-setup').style.display = 'flex';
+    }
+
+    function updateDisplay() {
+        const h = Math.floor(totalSeconds / 3600);
+        const m = Math.floor((totalSeconds % 3600) / 60);
+        const s = totalSeconds % 60;
+        document.getElementById('time-left-display').innerText =
+            `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
+
+
+    // --- Weather Engine ---
+    const API_KEY = 'b7405b7271a92ffae9ea4ec7e5269f38';
+    const FALLBACK_LAT = 17.4933; const FALLBACK_LON = 78.3578;
+    const themeConfig = {
+        sunny: { theme: 'theme-sunny', icon: '☀️' },
+        clear: { theme: 'theme-clear', icon: '✨' },
+        rainy: { theme: 'theme-rainy', icon: '🌧️' },
+        cloudy: { theme: 'theme-cloudy', icon: '☁️' },
+        thunder: { theme: 'theme-thunder', icon: '⚡' }
+    };
+
+    function requestLocationAndFetchWeather() {
+        if ("geolocation" in navigator) {
+            navigator.geolocation.getCurrentPosition(
+                (pos) => getLiveWeather(pos.coords.latitude, pos.coords.longitude),
+                () => getLiveWeather(FALLBACK_LAT, FALLBACK_LON),
+                { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+            );
+        } else getLiveWeather(FALLBACK_LAT, FALLBACK_LON);
+    }
+
+    async function getLiveWeather(lat, lon) {
+        try {
+            const response = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=metric&appid=${API_KEY}`);
+            if (response.ok) processWeatherData(await response.json());
+        } catch (error) { document.getElementById('weather-text').innerText = "Offline"; }
+    }
+
+    function processWeatherData(data) {
+        const temp = Math.round(data.main.temp) + '°C';
+        const condition = data.weather[0].main;
+        const formattedDesc = data.weather[0].description.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+        const isDay = data.dt >= data.sys.sunrise && data.dt < data.sys.sunset;
+        let activeTheme = 'cloudy';
+        if (condition === 'Clear') activeTheme = isDay ? 'sunny' : 'clear';
+        else if (condition === 'Rain' || condition === 'Drizzle') activeTheme = 'rainy';
+        else if (condition === 'Thunderstorm') activeTheme = 'thunder';
+
+        document.getElementById('temperature').innerText = temp;
+        document.getElementById('weather-text').innerText = formattedDesc;
+        document.getElementById('location-name').innerText = `${data.name || "Miyapur"}, ${data.sys.country || "IN"}`;
+
+        renderEnvironment(activeTheme);
+    }
+
+    function renderEnvironment(themeKey) {
+        const container = document.getElementById('environment-effects');
+        container.innerHTML = '';
+        document.getElementById('weather-layer').className = `app-layer active ${themeConfig[themeKey].theme}`;
+        document.getElementById('weather-icon').innerText = themeConfig[themeKey].icon;
+
+        if (themeKey === 'rainy' || themeKey === 'thunder') {
+            for (let i = 0; i < (themeKey === 'thunder' ? 120 : 80); i++) {
+                const d = document.createElement('div'); d.className = 'rain-drop';
+                d.style.left = Math.random() * 100 + '%'; d.style.top = (Math.random() * -50 - 10) + 'px';
+                d.style.animation = `rain-fall ${0.4 + Math.random() * 0.4}s linear infinite`;
+                d.style.animationDelay = `-${Math.random() * 2}s`; container.appendChild(d);
+            }
+        }
+        if (themeKey === 'thunder') {
+            const flash = document.createElement('div'); flash.className = 'lightning';
+            flash.style.animation = 'flash 5s infinite'; container.appendChild(flash);
+        } else if (themeKey === 'cloudy') {
+            for (let i = 0; i < 15; i++) {
+                const c = document.createElement('div'); c.className = 'cloud-el'; c.innerText = '☁️';
+                c.style.top = Math.random() * 70 + '%';
+                const d = 15 + Math.random() * 25; c.style.animation = `drift ${d}s linear infinite`;
+                c.style.animationDelay = `-${Math.random() * d}s`; c.style.fontSize = (Math.random() * 5 + 4) + 'rem';
+                container.appendChild(c);
+            }
+        } else if (themeKey === 'sunny') {
+            const sun = document.createElement('div'); sun.className = 'sun-el'; sun.innerText = '☀️';
+            const umbrella = document.createElement('div'); umbrella.className = 'umbrella-el'; umbrella.innerText = '⛱️';
+            container.appendChild(sun); container.appendChild(umbrella);
+        }
+    }
+
+    function updateDateTime() {
+        const now = new Date();
+        let hours = now.getHours(), minutes = now.getMinutes();
+        const ampm = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        document.getElementById('time').innerText = `${hours}:${minutes < 10 ? '0'+minutes : minutes} ${ampm}`;
+        document.getElementById('date').innerText = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+
+        const h = now.getHours();
+        document.getElementById('greeting').innerText = h < 5 || h >= 22 ? 'Good Night' : h < 12 ? 'Good Morning' : h < 17 ? 'Good Afternoon' : 'Good Evening';
+    }
+
+    setInterval(updateDateTime, 1000); updateDateTime();
+    requestLocationAndFetchWeather(); setInterval(requestLocationAndFetchWeather, 600000);
+</script>
+</body>
+</html>
